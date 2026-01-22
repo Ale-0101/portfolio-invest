@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel Centralizado de Investimentos</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Painel Centralizado de Gestão de Investimentos</p>
+        <h1>Portfolio Invest</h1>
+        <p class="subtitle">
+          Sandbox de operações com saldo virtual para ações brasileiras e criptomoedas.
+        </p>
+      </div>
+      <div class="headline">
+        <div>
+          <span class="label">Saldo disponível (B3)</span>
+          <strong id="headline-b3-balance">R$ 0,00</strong>
+        </div>
+        <div>
+          <span class="label">Saldo disponível (Crypto)</span>
+          <strong id="headline-crypto-balance">US$ 0,00</strong>
+        </div>
+        <div>
+          <span class="label">Valor de mercado total</span>
+          <strong id="headline-total">R$ 0,00</strong>
+        </div>
+        <div>
+          <span class="label">Resultado total</span>
+          <strong id="headline-result" class="positive">+R$ 0,00</strong>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="grid two">
+        <div class="card">
+          <h2>Gestão de Saldo</h2>
+          <p class="muted">Adicione fundos virtuais para simular compras e vendas.</p>
+          <div class="form-grid">
+            <button type="button" class="secondary" id="add-b3-funds">
+              Adicionar fundos à carteira B3
+            </button>
+            <button type="button" class="secondary" id="add-crypto-funds">
+              Adicionar fundos à carteira Crypto
+            </button>
+          </div>
+          <div class="summary">
+            <div>
+              <span class="label">Saldo B3</span>
+              <strong id="b3-balance">R$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Saldo Crypto</span>
+              <strong id="crypto-balance">US$ 0,00</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Checklist técnico para evolução</h2>
+          <ul class="list">
+            <li>Definir stack (React/Vue + Node/Python).</li>
+            <li>Configurar APIs de preço B3 e cripto.</li>
+            <li>Modelar entidades de usuário e carteira.</li>
+            <li>Implementar regras de compra, venda e preço médio.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <h2>Carteira B3</h2>
+          <p class="muted">Simule compras e vendas com cálculo automático de preço médio.</p>
+          <div class="summary">
+            <div>
+              <span class="label">Total investido</span>
+              <strong id="b3-invested">R$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Valor de mercado</span>
+              <strong id="b3-market">R$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Resultado</span>
+              <strong id="b3-result" class="positive">+R$ 0,00</strong>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ativo</th>
+                  <th>Qtd</th>
+                  <th>Preço médio</th>
+                  <th>Preço atual</th>
+                  <th>Resultado</th>
+                  <th>Operação</th>
+                </tr>
+              </thead>
+              <tbody id="b3-table"></tbody>
+            </table>
+          </div>
+          <div class="mini-chart" id="b3-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2>Carteira Crypto</h2>
+          <p class="muted">Operações em USD com atualização periódica de preços.</p>
+          <div class="summary">
+            <div>
+              <span class="label">Total investido</span>
+              <strong id="crypto-invested">US$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Valor de mercado</span>
+              <strong id="crypto-market">US$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Resultado</span>
+              <strong id="crypto-result" class="positive">+US$ 0,00</strong>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ativo</th>
+                  <th>Qtd</th>
+                  <th>Preço médio</th>
+                  <th>Preço atual</th>
+                  <th>Resultado</th>
+                  <th>Operação</th>
+                </tr>
+              </thead>
+              <tbody id="crypto-table"></tbody>
+            </table>
+          </div>
+          <div class="mini-chart" id="crypto-chart"></div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <h2>Alertas & Rebalanceamento (IA)</h2>
+          <ul id="ai-alerts" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Oportunidades de Mercado</h2>
+          <ul id="ai-opportunities" class="list"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Fontes de dados e integração</h2>
+        <div class="chips">
+          <span>APIs de cotações</span>
+          <span>Notícias & sentimento</span>
+          <span>Dados on-chain</span>
+          <span>Alertas personalizados</span>
+        </div>
+        <p class="muted">
+          Integre APIs como Alpha Vantage, HG Brasil, Binance e CoinGecko para manter as cotações em tempo real.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Protótipo MVP com operações simuladas e saldo virtual.</p>
+    </footer>
+
+    <div class="modal" id="funds-modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3 id="modal-title">Adicionar fundos</h3>
+        <p class="muted" id="modal-subtitle">Informe o valor para depósito.</p>
+        <form id="funds-form">
+          <input type="number" step="0.01" name="amount" placeholder="Valor" required />
+          <div class="modal-actions">
+            <button type="button" class="secondary" id="close-modal">Cancelar</button>
+            <button type="submit">Confirmar depósito</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
