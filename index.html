@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel Centralizado de Investimentos</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Painel Centralizado de Gestão de Investimentos</p>
+        <h1>Portfolio Invest</h1>
+        <p class="subtitle">
+          Monitoramento integrado de ações brasileiras e criptomoedas com insights inteligentes.
+        </p>
+      </div>
+      <div class="headline">
+        <div>
+          <span class="label">Patrimônio total (BRL)</span>
+          <strong id="headline-total">R$ 0,00</strong>
+        </div>
+        <div>
+          <span class="label">Variação do dia</span>
+          <strong id="headline-daily" class="positive">+0,00%</strong>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="grid two">
+        <div class="card">
+          <h2>Carteira B3</h2>
+          <p class="muted">Cadastre ações brasileiras e acompanhe o desempenho em tempo real.</p>
+          <form id="b3-form" class="form-grid">
+            <input type="text" name="ticker" placeholder="Ticker (ex: PETR4)" required />
+            <input type="number" name="quantity" step="0.01" placeholder="Quantidade" required />
+            <input type="number" name="avgPrice" step="0.01" placeholder="Preço médio (BRL)" required />
+            <button type="submit">Adicionar ativo</button>
+          </form>
+          <div class="summary">
+            <div>
+              <span class="label">Valor atual</span>
+              <strong id="b3-current">R$ 0,00</strong>
+            </div>
+            <div>
+              <span class="label">Ganho/Perda</span>
+              <strong id="b3-gain" class="positive">+R$ 0,00</strong>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ativo</th>
+                  <th>Preço atual</th>
+                  <th>Qtd</th>
+                  <th>Variação dia</th>
+                  <th>Ganho/perda</th>
+                </tr>
+              </thead>
+              <tbody id="b3-table"></tbody>
+            </table>
+          </div>
+          <div class="mini-chart" id="b3-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2>Carteira Cripto</h2>
+          <p class="muted">Acompanhe criptoativos em USD com conversão automática para BRL.</p>
+          <form id="crypto-form" class="form-grid">
+            <input type="text" name="symbol" placeholder="Símbolo (ex: BTC)" required />
+            <input type="number" name="quantity" step="0.0001" placeholder="Quantidade" required />
+            <input type="number" name="avgPrice" step="0.01" placeholder="Preço médio (USD)" required />
+            <button type="submit">Adicionar criptoativo</button>
+          </form>
+          <div class="summary">
+            <div>
+              <span class="label">Valor atual</span>
+              <strong id="crypto-current">US$ 0,00</strong>
+              <span class="muted" id="crypto-current-brl">R$ 0,00</span>
+            </div>
+            <div>
+              <span class="label">Ganho/Perda</span>
+              <strong id="crypto-gain" class="positive">+US$ 0,00</strong>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ativo</th>
+                  <th>Preço atual</th>
+                  <th>Qtd</th>
+                  <th>Variação dia</th>
+                  <th>Ganho/perda</th>
+                </tr>
+              </thead>
+              <tbody id="crypto-table"></tbody>
+            </table>
+          </div>
+          <div class="mini-chart" id="crypto-chart"></div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="card">
+          <h2>Alertas & Rebalanceamento (IA)</h2>
+          <ul id="ai-alerts" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Oportunidades de Mercado</h2>
+          <ul id="ai-opportunities" class="list"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Fontes de dados e integração</h2>
+        <div class="chips">
+          <span>APIs de cotações</span>
+          <span>Notícias & sentimento</span>
+          <span>Dados on-chain</span>
+          <span>Alertas personalizados</span>
+        </div>
+        <p class="muted">
+          Integre APIs como Alpha Vantage, HG Brasil, Binance e CoinGecko para manter as cotações em tempo real.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Protótipo MVP para validação do painel de investimentos.</p>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
