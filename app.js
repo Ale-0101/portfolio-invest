@@ -1,27 +1,21 @@
-const DEFAULT_B3 = [
-  { ticker: "PETR4", quantity: 120, avgPrice: 28.4 },
-  { ticker: "VALE3", quantity: 75, avgPrice: 61.2 },
-  { ticker: "ITUB4", quantity: 100, avgPrice: 24.8 },
-];
-
-const DEFAULT_CRYPTO = [
-  { symbol: "BTC", quantity: 0.25, avgPrice: 42000 },
-  { symbol: "ETH", quantity: 2.5, avgPrice: 2200 },
-  { symbol: "SOL", quantity: 30, avgPrice: 48 },
-];
+const DEFAULT_B3 = [];
+const DEFAULT_CRYPTO = [];
 
 const MARKET_B3 = {
-  PETR4: { price: 33.5, dailyChange: 1.8, sector: "Energia" },
-  VALE3: { price: 62.4, dailyChange: -0.6, sector: "Mineração" },
-  ITUB4: { price: 28.1, dailyChange: 0.9, sector: "Financeiro" },
-  ABEV3: { price: 13.8, dailyChange: 2.2, sector: "Consumo" },
+  PETR4: { name: "Petrobras", price: 33.5, dailyChange: 1.8, sector: "Energia" },
+  PETR3: { name: "Petrobras", price: 31.2, dailyChange: 1.4, sector: "Energia" },
+  VALE3: { name: "Vale", price: 62.4, dailyChange: -0.6, sector: "Mineração" },
+  ITUB4: { name: "Itaú Unibanco", price: 28.1, dailyChange: 0.9, sector: "Financeiro" },
+  BBDC4: { name: "Bradesco", price: 14.7, dailyChange: -0.2, sector: "Financeiro" },
+  ABEV3: { name: "Ambev", price: 13.8, dailyChange: 2.2, sector: "Consumo" },
 };
 
 const MARKET_CRYPTO = {
-  BTC: { price: 64800, dailyChange: 2.4 },
-  ETH: { price: 3150, dailyChange: -1.1 },
-  SOL: { price: 142, dailyChange: 5.4 },
-  XRP: { price: 0.62, dailyChange: -2.8 },
+  BTC: { name: "Bitcoin", price: 64800, dailyChange: 2.4 },
+  ETH: { name: "Ethereum", price: 3150, dailyChange: -1.1 },
+  SOL: { name: "Solana", price: 142, dailyChange: 5.4 },
+  XRP: { name: "XRP", price: 0.62, dailyChange: -2.8 },
+  ADA: { name: "Cardano", price: 0.58, dailyChange: 1.9 },
 };
 
 const FX_RATE = 5.15;
@@ -73,8 +67,17 @@ const modalTitle = document.getElementById("modal-title");
 const modalSubtitle = document.getElementById("modal-subtitle");
 const closeModalButton = document.getElementById("close-modal");
 const toast = document.getElementById("toast");
+const assetModal = document.getElementById("asset-modal");
+const assetModalTitle = document.getElementById("asset-modal-title");
+const assetModalSubtitle = document.getElementById("asset-modal-subtitle");
+const assetSearch = document.getElementById("asset-search");
+const assetResults = document.getElementById("asset-results");
+const closeAssetModal = document.getElementById("close-asset-modal");
+const addB3Asset = document.getElementById("add-b3-asset");
+const addCryptoAsset = document.getElementById("add-crypto-asset");
 
 let activeDepositCurrency = "brl";
+let activeAssetType = "b3";
 
 const showToast = (message) => {
   toast.textContent = message;
@@ -105,6 +108,7 @@ const buildRows = (holdings, market, code) =>
     const gain = current - invested;
     return {
       name: item.ticker || item.symbol,
+      label: data?.name ?? "Ativo",
       price,
       quantity: item.quantity,
       avgPrice: item.avgPrice,
@@ -117,6 +121,10 @@ const buildRows = (holdings, market, code) =>
 
 const renderChart = (chart, rows) => {
   chart.innerHTML = "";
+  if (rows.length === 0) {
+    chart.innerHTML = '<p class="muted">Nenhum ativo adicionado.</p>';
+    return;
+  }
   const total = rows.reduce((sum, row) => sum + row.current, 0) || 1;
   rows.forEach((row) => {
     const bar = document.createElement("div");
@@ -228,12 +236,20 @@ const updateAI = (b3Rows, cryptoRows) => {
 };
 
 const renderOperations = (rows, tableBody, currencyCode) => {
+  if (rows.length === 0) {
+    tableBody.innerHTML = `
+      <tr>
+        <td colspan="6" class="muted">Nenhum ativo adicionado ainda.</td>
+      </tr>
+    `;
+    return;
+  }
   tableBody.innerHTML = rows
     .map((row) => {
       const gainClass = row.gain >= 0 ? "positive" : "negative";
       return `
         <tr>
-          <td>${row.name}</td>
+          <td>${row.name} <span class="muted">${row.label}</span></td>
           <td>${row.quantity.toFixed(4)}</td>
           <td>${currency(row.avgPrice, currencyCode)}</td>
           <td>${currency(row.price, currencyCode)}</td>
@@ -381,6 +397,83 @@ const closeFundsModal = () => {
   fundsModal.setAttribute("aria-hidden", "true");
 };
 
+const openAssetModal = (type) => {
+  activeAssetType = type;
+  assetModalTitle.textContent =
+    type === "b3" ? "Adicionar ação" : "Adicionar criptomoeda";
+  assetModalSubtitle.textContent =
+    type === "b3"
+      ? "Busque pelo nome ou ticker da ação."
+      : "Busque pelo nome ou símbolo da criptomoeda.";
+  assetSearch.value = "";
+  assetResults.innerHTML = "";
+  assetModal.classList.add("show");
+  assetModal.setAttribute("aria-hidden", "false");
+  assetSearch.focus();
+};
+
+const closeAssetSearchModal = () => {
+  assetModal.classList.remove("show");
+  assetModal.setAttribute("aria-hidden", "true");
+};
+
+const renderAssetResults = (results) => {
+  if (results.length === 0) {
+    assetResults.innerHTML = '<p class="muted">Nenhum resultado encontrado.</p>';
+    return;
+  }
+  assetResults.innerHTML = results
+    .map(
+      (item) => `
+      <div class="search-item">
+        <span>${item.symbol} — ${item.name}</span>
+        <button type="button" data-symbol="${item.symbol}" class="add-asset">Adicionar</button>
+      </div>
+    `
+    )
+    .join("");
+
+  assetResults.querySelectorAll(".add-asset").forEach((button) => {
+    button.addEventListener("click", () => {
+      addAssetToPortfolio(button.dataset.symbol);
+    });
+  });
+};
+
+const addAssetToPortfolio = (symbol) => {
+  const holdings = activeAssetType === "b3" ? b3Holdings : cryptoHoldings;
+  const exists = holdings.some(
+    (item) => item.ticker === symbol || item.symbol === symbol
+  );
+  if (exists) {
+    showToast("Esse ativo já está na sua carteira.");
+    return;
+  }
+  holdings.push({
+    [activeAssetType === "b3" ? "ticker" : "symbol"]: symbol,
+    quantity: 0,
+    avgPrice: 0,
+  });
+  persistAndRender();
+  closeAssetSearchModal();
+  showToast("Ativo adicionado à carteira.");
+};
+
+const filterAssetSearch = (query, market) => {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    renderAssetResults([]);
+    return;
+  }
+  const results = Object.entries(market)
+    .filter(([symbol, data]) => {
+      const name = data.name.toLowerCase();
+      return symbol.toLowerCase().includes(normalized) || name.includes(normalized);
+    })
+    .map(([symbol, data]) => ({ symbol, name: data.name }));
+  renderAssetResults(results);
+};
+
 fundsForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const amount = Number(new FormData(fundsForm).get("amount"));
@@ -395,6 +488,15 @@ fundsForm.addEventListener("submit", (event) => {
 });
 
 closeModalButton.addEventListener("click", closeFundsModal);
+closeAssetModal.addEventListener("click", closeAssetSearchModal);
+
+addB3Asset.addEventListener("click", () => openAssetModal("b3"));
+addCryptoAsset.addEventListener("click", () => openAssetModal("crypto"));
+
+assetSearch.addEventListener("input", (event) => {
+  const market = activeAssetType === "b3" ? MARKET_B3 : MARKET_CRYPTO;
+  filterAssetSearch(event.target.value, market);
+});
 
 const addB3Funds = document.getElementById("add-b3-funds");
 const addCryptoFunds = document.getElementById("add-crypto-funds");

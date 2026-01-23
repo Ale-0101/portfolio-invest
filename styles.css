@@ -82,6 +82,14 @@ main {
   gap: 16px;
 }
 
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .muted {
   color: #64748b;
   font-size: 0.9rem;
@@ -93,7 +101,8 @@ main {
   gap: 12px;
 }
 
-form input {
+form input,
+#asset-search {
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
@@ -239,7 +248,7 @@ footer {
   padding: 24px;
   border-radius: 16px;
   width: 100%;
-  max-width: 360px;
+  max-width: 400px;
   display: grid;
   gap: 12px;
 }
@@ -248,6 +257,25 @@ footer {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+.search-results {
+  display: grid;
+  gap: 8px;
+}
+
+.search-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.search-item span {
+  font-size: 0.9rem;
 }
 
 .toast {

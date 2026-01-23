@@ -73,8 +73,15 @@
 
       <section class="grid two">
         <div class="card">
-          <h2>Carteira B3</h2>
-          <p class="muted">Simule compras e vendas com cálculo automático de preço médio.</p>
+          <div class="card-header">
+            <div>
+              <h2>Carteira B3</h2>
+              <p class="muted">
+                Adicione ações manualmente para liberar as operações de compra e venda.
+              </p>
+            </div>
+            <button type="button" id="add-b3-asset">+ Adicionar ação</button>
+          </div>
           <div class="summary">
             <div>
               <span class="label">Total investido</span>
@@ -108,8 +115,15 @@
         </div>
 
         <div class="card">
-          <h2>Carteira Crypto</h2>
-          <p class="muted">Operações em USD com atualização periódica de preços.</p>
+          <div class="card-header">
+            <div>
+              <h2>Carteira Crypto</h2>
+              <p class="muted">
+                Adicione criptomoedas antes de simular operações com saldo em USD.
+              </p>
+            </div>
+            <button type="button" id="add-crypto-asset">+ Adicionar cripto</button>
+          </div>
           <div class="summary">
             <div>
               <span class="label">Total investido</span>
@@ -183,6 +197,22 @@
             <button type="submit">Confirmar depósito</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <div class="modal" id="asset-modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3 id="asset-modal-title">Adicionar ativo</h3>
+        <p class="muted" id="asset-modal-subtitle">Busque pelo nome ou ticker.</p>
+        <input
+          type="text"
+          id="asset-search"
+          placeholder="Digite o nome ou ticker"
+        />
+        <div id="asset-results" class="search-results"></div>
+        <div class="modal-actions">
+          <button type="button" class="secondary" id="close-asset-modal">Cancelar</button>
+        </div>
       </div>
     </div>
 
