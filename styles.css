@@ -274,6 +274,10 @@ footer {
   background: #f8fafc;
 }
 
+.search-item.custom {
+  border-style: dashed;
+}
+
 .search-item span {
   font-size: 0.9rem;
 }

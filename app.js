@@ -108,7 +108,7 @@ const buildRows = (holdings, market, code) =>
     const gain = current - invested;
     return {
       name: item.ticker || item.symbol,
-      label: data?.name ?? "Ativo",
+      label: data?.name ?? "Ativo personalizado",
       price,
       quantity: item.quantity,
       avgPrice: item.avgPrice,
@@ -440,6 +440,25 @@ const renderAssetResults = (results) => {
   });
 };
 
+const renderCustomAssetOption = (query) => {
+  if (!query.trim()) {
+    return;
+  }
+  const symbol = query.trim().toUpperCase();
+  assetResults.innerHTML += `
+    <div class="search-item custom">
+      <span>Adicionar ativo personalizado: ${symbol}</span>
+      <button type="button" data-symbol="${symbol}" class="add-asset">Adicionar</button>
+    </div>
+  `;
+  const customButton = assetResults.querySelector(".search-item.custom .add-asset");
+  if (customButton) {
+    customButton.addEventListener("click", () => {
+      addAssetToPortfolio(customButton.dataset.symbol);
+    });
+  }
+};
+
 const addAssetToPortfolio = (symbol) => {
   const holdings = activeAssetType === "b3" ? b3Holdings : cryptoHoldings;
   const exists = holdings.some(
@@ -472,6 +491,7 @@ const filterAssetSearch = (query, market) => {
     })
     .map(([symbol, data]) => ({ symbol, name: data.name }));
   renderAssetResults(results);
+  renderCustomAssetOption(query);
 };
 
 fundsForm.addEventListener("submit", (event) => {
