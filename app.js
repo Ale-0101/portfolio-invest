@@ -1,25 +1,12 @@
 const DEFAULT_B3 = [];
 const DEFAULT_CRYPTO = [];
 
-const MARKET_B3 = {
-  PETR4: { name: "Petrobras", price: 33.5, dailyChange: 1.8, sector: "Energia" },
-  PETR3: { name: "Petrobras", price: 31.2, dailyChange: 1.4, sector: "Energia" },
-  VALE3: { name: "Vale", price: 62.4, dailyChange: -0.6, sector: "Mineração" },
-  ITUB4: { name: "Itaú Unibanco", price: 28.1, dailyChange: 0.9, sector: "Financeiro" },
-  BBDC4: { name: "Bradesco", price: 14.7, dailyChange: -0.2, sector: "Financeiro" },
-  ABEV3: { name: "Ambev", price: 13.8, dailyChange: 2.2, sector: "Consumo" },
-};
-
-const MARKET_CRYPTO = {
-  BTC: { name: "Bitcoin", price: 64800, dailyChange: 2.4 },
-  ETH: { name: "Ethereum", price: 3150, dailyChange: -1.1 },
-  SOL: { name: "Solana", price: 142, dailyChange: 5.4 },
-  XRP: { name: "XRP", price: 0.62, dailyChange: -2.8 },
-  ADA: { name: "Cardano", price: 0.58, dailyChange: 1.9 },
-};
+const BRAPI_BASE = "https://brapi.dev/api";
+const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
 
 const FX_RATE = 5.15;
 const PRICE_REFRESH_MS = 30000;
+const SEARCH_DEBOUNCE_MS = 300;
 
 const currency = (value, code = "BRL") =>
   new Intl.NumberFormat("pt-BR", {
@@ -42,6 +29,11 @@ const saveState = (key, data) => {
 const b3Holdings = loadState("b3Holdings", DEFAULT_B3);
 const cryptoHoldings = loadState("cryptoHoldings", DEFAULT_CRYPTO);
 const balances = loadState("balances", { brl: 0, usd: 0 });
+
+const priceCacheB3 = {};
+const priceCacheCrypto = {};
+const b3Universe = { items: [], loaded: false };
+const cryptoUniverse = { items: [], loaded: false };
 
 const headlineTotal = document.getElementById("headline-total");
 const headlineResult = document.getElementById("headline-result");
@@ -75,9 +67,13 @@ const assetResults = document.getElementById("asset-results");
 const closeAssetModal = document.getElementById("close-asset-modal");
 const addB3Asset = document.getElementById("add-b3-asset");
 const addCryptoAsset = document.getElementById("add-crypto-asset");
+const addB3Funds = document.getElementById("add-b3-funds");
+const addCryptoFunds = document.getElementById("add-crypto-funds");
 
 let activeDepositCurrency = "brl";
 let activeAssetType = "b3";
+let searchTimeout;
+let latestSearchToken = 0;
 
 const showToast = (message) => {
   toast.textContent = message;
@@ -85,30 +81,19 @@ const showToast = (message) => {
   setTimeout(() => toast.classList.remove("show"), 2400);
 };
 
-const updateMockPrices = () => {
-  Object.values(MARKET_B3).forEach((asset) => {
-    const drift = (Math.random() - 0.5) * 0.6;
-    asset.dailyChange = Math.max(Math.min(asset.dailyChange + drift, 6), -6);
-    asset.price = Math.max(asset.price * (1 + drift / 100), 1);
-  });
+const normalizeSymbol = (value) => value.trim().toUpperCase();
 
-  Object.values(MARKET_CRYPTO).forEach((asset) => {
-    const drift = (Math.random() - 0.5) * 1.2;
-    asset.dailyChange = Math.max(Math.min(asset.dailyChange + drift, 8), -8);
-    asset.price = Math.max(asset.price * (1 + drift / 100), 0.01);
-  });
-};
-
-const buildRows = (holdings, market, code) =>
+const buildRows = (holdings, code) =>
   holdings.map((item) => {
-    const data = market[item.ticker || item.symbol];
-    const price = data?.price ?? 0;
+    const key = item.ticker || item.symbol;
+    const cache = code === "BRL" ? priceCacheB3[key] : priceCacheCrypto[key];
+    const price = cache?.price ?? 0;
     const invested = item.quantity * item.avgPrice;
     const current = item.quantity * price;
     const gain = current - invested;
     return {
-      name: item.ticker || item.symbol,
-      label: data?.name ?? "Ativo personalizado",
+      name: key,
+      label: item.name || "Ativo personalizado",
       price,
       quantity: item.quantity,
       avgPrice: item.avgPrice,
@@ -177,6 +162,11 @@ const updateBalances = () => {
   cryptoBalance.textContent = currency(balances.usd, "USD");
 };
 
+const getDailyChange = (symbol, currencyCode) => {
+  const cache = currencyCode === "BRL" ? priceCacheB3[symbol] : priceCacheCrypto[symbol];
+  return cache?.dailyChange ?? 0;
+};
+
 const updateAI = (b3Rows, cryptoRows) => {
   const alerts = [];
   const opportunities = [
@@ -186,7 +176,7 @@ const updateAI = (b3Rows, cryptoRows) => {
   ];
 
   b3Rows.forEach((row) => {
-    const dailyChange = MARKET_B3[row.name]?.dailyChange ?? 0;
+    const dailyChange = getDailyChange(row.name, "BRL");
     if (dailyChange <= -3) {
       alerts.push(
         `${row.name} caiu ${percent(
@@ -197,7 +187,7 @@ const updateAI = (b3Rows, cryptoRows) => {
   });
 
   cryptoRows.forEach((row) => {
-    const dailyChange = MARKET_CRYPTO[row.name]?.dailyChange ?? 0;
+    const dailyChange = getDailyChange(row.name, "USD");
     if (dailyChange >= 4) {
       alerts.push(
         `${row.name} subiu ${percent(
@@ -208,7 +198,7 @@ const updateAI = (b3Rows, cryptoRows) => {
   });
 
   const sectorExposure = b3Rows.reduce((acc, row) => {
-    const sector = MARKET_B3[row.name]?.sector || "Outros";
+    const sector = priceCacheB3[row.name]?.sector || "Outros";
     acc[sector] = (acc[sector] || 0) + row.current;
     return acc;
   }, {});
@@ -259,6 +249,7 @@ const renderOperations = (rows, tableBody, currencyCode) => {
               <input type="number" step="0.0001" min="0" placeholder="Qtd" />
               <button type="button" class="buy">Comprar</button>
               <button type="button" class="secondary sell">Vender</button>
+              <button type="button" class="ghost delete">Excluir</button>
             </div>
           </td>
         </tr>
@@ -267,9 +258,11 @@ const renderOperations = (rows, tableBody, currencyCode) => {
     .join("");
 };
 
-const handleBuy = (assetKey, amount, market, holdings, currencyKey) => {
-  const price = market[assetKey]?.price ?? 0;
-  const cost = amount * price;
+const handleBuy = (assetKey, amount, holdings, currencyKey) => {
+  const price =
+    currencyKey === "brl" ? priceCacheB3[assetKey]?.price : priceCacheCrypto[assetKey]?.price;
+  const normalizedPrice = price ?? 0;
+  const cost = amount * normalizedPrice;
   if (amount <= 0) {
     showToast("Informe uma quantidade válida para compra.");
     return;
@@ -283,27 +276,23 @@ const handleBuy = (assetKey, amount, market, holdings, currencyKey) => {
   const currentQuantity = holding?.quantity ?? 0;
   const currentAvg = holding?.avgPrice ?? 0;
   const currentInvestment = currentQuantity * currentAvg;
-  const newInvestment = amount * price;
+  const newInvestment = amount * normalizedPrice;
   const newQuantity = currentQuantity + amount;
-  const newAvg = (currentInvestment + newInvestment) / newQuantity;
+  const newAvg = newQuantity > 0 ? (currentInvestment + newInvestment) / newQuantity : 0;
 
   if (holding) {
     holding.quantity = newQuantity;
     holding.avgPrice = newAvg;
-  } else {
-    holdings.push({
-      [currencyKey === "brl" ? "ticker" : "symbol"]: assetKey,
-      quantity: amount,
-      avgPrice: newAvg,
-    });
   }
 
   balances[currencyKey] -= cost;
   showToast(`Compra registrada: ${assetKey}.`);
 };
 
-const handleSell = (assetKey, amount, market, holdings, currencyKey) => {
-  const price = market[assetKey]?.price ?? 0;
+const handleSell = (assetKey, amount, holdings, currencyKey) => {
+  const price =
+    currencyKey === "brl" ? priceCacheB3[assetKey]?.price : priceCacheCrypto[assetKey]?.price;
+  const normalizedPrice = price ?? 0;
   const holding = holdings.find((item) => item.ticker === assetKey || item.symbol === assetKey);
   if (!holding || holding.quantity <= 0) {
     showToast("Você não possui esse ativo na carteira.");
@@ -319,8 +308,17 @@ const handleSell = (assetKey, amount, market, holdings, currencyKey) => {
     holding.avgPrice = 0;
   }
 
-  balances[currencyKey] += amount * price;
+  balances[currencyKey] += amount * normalizedPrice;
   showToast(`Venda registrada: ${assetKey}.`);
+};
+
+const removeAsset = (assetKey, holdings) => {
+  const index = holdings.findIndex(
+    (item) => item.ticker === assetKey || item.symbol === assetKey
+  );
+  if (index >= 0) {
+    holdings.splice(index, 1);
+  }
 };
 
 const bindOperations = () => {
@@ -328,29 +326,34 @@ const bindOperations = () => {
     const input = operation.querySelector("input");
     const buyButton = operation.querySelector(".buy");
     const sellButton = operation.querySelector(".sell");
+    const deleteButton = operation.querySelector(".delete");
     const assetKey = operation.dataset.asset;
     const currencyCode = operation.dataset.currency;
     const currencyKey = currencyCode === "BRL" ? "brl" : "usd";
-    const market = currencyKey === "brl" ? MARKET_B3 : MARKET_CRYPTO;
     const holdings = currencyKey === "brl" ? b3Holdings : cryptoHoldings;
 
     buyButton.addEventListener("click", () => {
       const amount = Number(input.value);
-      handleBuy(assetKey, amount, market, holdings, currencyKey);
+      handleBuy(assetKey, amount, holdings, currencyKey);
       persistAndRender();
     });
 
     sellButton.addEventListener("click", () => {
       const amount = Number(input.value);
-      handleSell(assetKey, amount, market, holdings, currencyKey);
+      handleSell(assetKey, amount, holdings, currencyKey);
+      persistAndRender();
+    });
+
+    deleteButton.addEventListener("click", () => {
+      removeAsset(assetKey, holdings);
       persistAndRender();
     });
   });
 };
 
 const renderDashboard = () => {
-  const b3Rows = buildRows(b3Holdings, MARKET_B3, "BRL");
-  const cryptoRows = buildRows(cryptoHoldings, MARKET_CRYPTO, "USD");
+  const b3Rows = buildRows(b3Holdings, "BRL");
+  const cryptoRows = buildRows(cryptoHoldings, "USD");
 
   renderOperations(b3Rows, b3Table, "BRL");
   renderOperations(cryptoRows, cryptoTable, "USD");
@@ -427,7 +430,7 @@ const renderAssetResults = (results) => {
       (item) => `
       <div class="search-item">
         <span>${item.symbol} — ${item.name}</span>
-        <button type="button" data-symbol="${item.symbol}" class="add-asset">Adicionar</button>
+        <button type="button" data-symbol="${item.symbol}" data-name="${item.name}" data-id="${item.id || ""}" class="add-asset">Adicionar</button>
       </div>
     `
     )
@@ -435,7 +438,11 @@ const renderAssetResults = (results) => {
 
   assetResults.querySelectorAll(".add-asset").forEach((button) => {
     button.addEventListener("click", () => {
-      addAssetToPortfolio(button.dataset.symbol);
+      addAssetToPortfolio({
+        symbol: button.dataset.symbol,
+        name: button.dataset.name,
+        id: button.dataset.id || null,
+      });
     });
   });
 };
@@ -444,7 +451,7 @@ const renderCustomAssetOption = (query) => {
   if (!query.trim()) {
     return;
   }
-  const symbol = query.trim().toUpperCase();
+  const symbol = normalizeSymbol(query);
   assetResults.innerHTML += `
     <div class="search-item custom">
       <span>Adicionar ativo personalizado: ${symbol}</span>
@@ -454,44 +461,226 @@ const renderCustomAssetOption = (query) => {
   const customButton = assetResults.querySelector(".search-item.custom .add-asset");
   if (customButton) {
     customButton.addEventListener("click", () => {
-      addAssetToPortfolio(customButton.dataset.symbol);
+      addAssetToPortfolio({ symbol, name: symbol, id: null });
     });
   }
 };
 
-const addAssetToPortfolio = (symbol) => {
+const addAssetToPortfolio = ({ symbol, name, id }) => {
   const holdings = activeAssetType === "b3" ? b3Holdings : cryptoHoldings;
+  const normalized = normalizeSymbol(symbol);
   const exists = holdings.some(
-    (item) => item.ticker === symbol || item.symbol === symbol
+    (item) => item.ticker === normalized || item.symbol === normalized
   );
   if (exists) {
     showToast("Esse ativo já está na sua carteira.");
     return;
   }
-  holdings.push({
-    [activeAssetType === "b3" ? "ticker" : "symbol"]: symbol,
-    quantity: 0,
-    avgPrice: 0,
-  });
+
+  if (activeAssetType === "b3") {
+    holdings.push({
+      ticker: normalized,
+      name: name || normalized,
+      quantity: 0,
+      avgPrice: 0,
+    });
+  } else {
+    holdings.push({
+      symbol: normalized,
+      name: name || normalized,
+      id: id || null,
+      quantity: 0,
+      avgPrice: 0,
+    });
+  }
+
   persistAndRender();
   closeAssetSearchModal();
   showToast("Ativo adicionado à carteira.");
 };
 
-const filterAssetSearch = (query, market) => {
+const loadB3Universe = async () => {
+  if (b3Universe.loaded) {
+    return b3Universe.items;
+  }
+  try {
+    const response = await fetch(`${BRAPI_BASE}/available`);
+    const data = await response.json();
+    const stocks = data?.stocks || data?.stocks || [];
+    b3Universe.items = stocks.map((symbol) => ({
+      symbol: symbol.toUpperCase(),
+      name: symbol.toUpperCase(),
+    }));
+    b3Universe.loaded = true;
+  } catch (error) {
+    b3Universe.items = [];
+  }
+  return b3Universe.items;
+};
+
+const searchB3Assets = async (query) => {
+  if (!query.trim()) {
+    return [];
+  }
+  try {
+    const response = await fetch(
+      `${BRAPI_BASE}/quote/list?search=${encodeURIComponent(query)}`
+    );
+    const data = await response.json();
+    const results = data?.stocks || data?.results || [];
+    if (results.length > 0) {
+      return results.map((item) => ({
+        symbol: (item.stock || item.symbol || item.ticker || "").toUpperCase(),
+        name: item.name || item.longName || item.companyName || "Ativo",
+      }));
+    }
+  } catch (error) {
+    // ignore
+  }
+  const universe = await loadB3Universe();
+  return universe.filter((item) =>
+    item.symbol.toLowerCase().includes(query.toLowerCase())
+  );
+};
+
+const loadCryptoUniverse = async () => {
+  if (cryptoUniverse.loaded) {
+    return cryptoUniverse.items;
+  }
+  const pages = [1, 2, 3, 4];
+  const results = [];
+  for (const page of pages) {
+    try {
+      const response = await fetch(
+        `${COINGECKO_BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${page}&sparkline=false`
+      );
+      const data = await response.json();
+      data.forEach((coin) => {
+        results.push({
+          id: coin.id,
+          symbol: coin.symbol.toUpperCase(),
+          name: coin.name,
+          price: coin.current_price,
+          dailyChange: coin.price_change_percentage_24h ?? 0,
+        });
+      });
+    } catch (error) {
+      // ignore
+    }
+  }
+  cryptoUniverse.items = results;
+  cryptoUniverse.loaded = true;
+  results.forEach((coin) => {
+    priceCacheCrypto[coin.symbol] = {
+      price: coin.price,
+      dailyChange: coin.dailyChange,
+    };
+  });
+  return results;
+};
+
+const searchCryptoAssets = async (query) => {
   const normalized = query.trim().toLowerCase();
   if (!normalized) {
-    renderAssetResults([]);
+    return [];
+  }
+  const universe = await loadCryptoUniverse();
+  const filtered = universe
+    .filter((item) => {
+      return (
+        item.symbol.toLowerCase().includes(normalized) ||
+        item.name.toLowerCase().includes(normalized)
+      );
+    })
+    .slice(0, 15);
+  if (filtered.length > 0) {
+    return filtered.map((item) => ({
+      symbol: item.symbol,
+      name: item.name,
+      id: item.id,
+    }));
+  }
+  try {
+    const response = await fetch(
+      `${COINGECKO_BASE}/search?query=${encodeURIComponent(query)}`
+    );
+    const data = await response.json();
+    return (data?.coins || []).slice(0, 15).map((coin) => ({
+      symbol: coin.symbol.toUpperCase(),
+      name: coin.name,
+      id: coin.id,
+    }));
+  } catch (error) {
+    return [];
+  }
+};
+
+const filterAssetSearch = async (query, token) => {
+  if (token !== latestSearchToken) {
     return;
   }
-  const results = Object.entries(market)
-    .filter(([symbol, data]) => {
-      const name = data.name.toLowerCase();
-      return symbol.toLowerCase().includes(normalized) || name.includes(normalized);
-    })
-    .map(([symbol, data]) => ({ symbol, name: data.name }));
-  renderAssetResults(results);
+  const searchResults =
+    activeAssetType === "b3"
+      ? await searchB3Assets(query)
+      : await searchCryptoAssets(query);
+  if (token !== latestSearchToken) {
+    return;
+  }
+  renderAssetResults(searchResults);
   renderCustomAssetOption(query);
+};
+
+const refreshB3Prices = async () => {
+  const tickers = b3Holdings.map((item) => item.ticker).filter(Boolean);
+  if (tickers.length === 0) {
+    return;
+  }
+  try {
+    const response = await fetch(`${BRAPI_BASE}/quote/${tickers.join(",")}`);
+    const data = await response.json();
+    const results = data?.results || [];
+    results.forEach((item) => {
+      const symbol = item.symbol?.toUpperCase() || item.ticker;
+      if (!symbol) {
+        return;
+      }
+      priceCacheB3[symbol] = {
+        price: item.regularMarketPrice ?? 0,
+        dailyChange: item.regularMarketChangePercent ?? 0,
+        sector: item.sector || "Outros",
+      };
+    });
+  } catch (error) {
+    // ignore
+  }
+};
+
+const refreshCryptoPrices = async () => {
+  const ids = cryptoHoldings.map((item) => item.id).filter(Boolean);
+  if (ids.length === 0) {
+    return;
+  }
+  try {
+    const response = await fetch(
+      `${COINGECKO_BASE}/simple/price?ids=${ids.join(",")}&vs_currencies=usd&include_24hr_change=true`
+    );
+    const data = await response.json();
+    cryptoHoldings.forEach((holding) => {
+      if (!holding.id || !data[holding.id]) {
+        return;
+      }
+      priceCacheCrypto[holding.symbol] = {
+        price: data[holding.id].usd ?? 0,
+        dailyChange: data[holding.id].usd_24h_change ?? 0,
+      };
+    });
+  } catch (error) {
+    // ignore
+  }
+};
+
+const refreshPrices = async () => {
+  await Promise.all([refreshB3Prices(), refreshCryptoPrices()]);
 };
 
 fundsForm.addEventListener("submit", (event) => {
@@ -514,19 +703,27 @@ addB3Asset.addEventListener("click", () => openAssetModal("b3"));
 addCryptoAsset.addEventListener("click", () => openAssetModal("crypto"));
 
 assetSearch.addEventListener("input", (event) => {
-  const market = activeAssetType === "b3" ? MARKET_B3 : MARKET_CRYPTO;
-  filterAssetSearch(event.target.value, market);
+  const query = event.target.value;
+  clearTimeout(searchTimeout);
+  latestSearchToken += 1;
+  const token = latestSearchToken;
+  searchTimeout = setTimeout(() => {
+    filterAssetSearch(query, token);
+  }, SEARCH_DEBOUNCE_MS);
 });
-
-const addB3Funds = document.getElementById("add-b3-funds");
-const addCryptoFunds = document.getElementById("add-crypto-funds");
 
 addB3Funds.addEventListener("click", () => openFundsModal("brl"));
 addCryptoFunds.addEventListener("click", () => openFundsModal("usd"));
 
-setInterval(() => {
-  updateMockPrices();
+const init = async () => {
+  await loadB3Universe();
+  await loadCryptoUniverse();
+  await refreshPrices();
   renderDashboard();
-}, PRICE_REFRESH_MS);
+  setInterval(async () => {
+    await refreshPrices();
+    renderDashboard();
+  }, PRICE_REFRESH_MS);
+};
 
-renderDashboard();
+init();

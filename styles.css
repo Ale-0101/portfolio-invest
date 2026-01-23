@@ -124,12 +124,22 @@ button.secondary {
   color: #0f172a;
 }
 
+button.ghost {
+  background: transparent;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
 button:hover {
   background: #1d4ed8;
 }
 
 button.secondary:hover {
   background: #cbd5f5;
+}
+
+button.ghost:hover {
+  background: #f1f5f9;
 }
 
 .summary {
@@ -169,7 +179,7 @@ button.secondary:hover {
 }
 
 .table-wrapper td:last-child {
-  min-width: 200px;
+  min-width: 240px;
 }
 
 .mini-chart {
@@ -189,6 +199,7 @@ button.secondary:hover {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .operation input {
